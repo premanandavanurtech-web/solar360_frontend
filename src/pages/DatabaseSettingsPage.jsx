@@ -51,10 +51,25 @@ import {
   NotificationsActive,
   BatteryAlert,
   Security,
+  PhotoLibrary,
+  CloudQueue,
 } from "@mui/icons-material";
 import { API_BASE_URL } from "../utils/apiConfig";
 
 const PRIMARY = "#0f1f3d";
+
+const getAuthHeaders = () => {
+  const token =
+    localStorage.getItem("token") ||
+    localStorage.getItem("authToken") ||
+    localStorage.getItem("accessToken") ||
+    "";
+
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`,
+  };
+};
 
 export default function DatabaseSettingsPage() {
   const theme = useTheme();
@@ -75,6 +90,9 @@ export default function DatabaseSettingsPage() {
 
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [cloudinaryStats, setCloudinaryStats] = useState(null);
+  const [cloudinaryLoading, setCloudinaryLoading] = useState(true);
+  const [cloudinaryError, setCloudinaryError] = useState("");
   const [cleaning, setCleaning] = useState(false);
   const [error, setError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
@@ -91,17 +109,8 @@ export default function DatabaseSettingsPage() {
     setLoading(true);
     setError("");
     try {
-      const token =
-        localStorage.getItem("token") ||
-        localStorage.getItem("authToken") ||
-        localStorage.getItem("accessToken") ||
-        "";
-
       const res = await fetch(`${API_BASE_URL}/system/db-stats`, {
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+        headers: getAuthHeaders(),
       });
 
       const json = await res.json();
@@ -118,9 +127,35 @@ export default function DatabaseSettingsPage() {
     }
   }, []);
 
+  const fetchCloudinaryStats = useCallback(async () => {
+    setCloudinaryLoading(true);
+    setCloudinaryError("");
+    try {
+      const res = await fetch(`${API_BASE_URL}/system/cloudinary-usage`, {
+        headers: getAuthHeaders(),
+      });
+
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.message || "Failed to load Cloudinary usage");
+      }
+
+      setCloudinaryStats(json.data);
+      setLastRefreshed(new Date());
+    } catch (err) {
+      setCloudinaryError(err.message || "Network error fetching Cloudinary storage metrics");
+    } finally {
+      setCloudinaryLoading(false);
+    }
+  }, []);
+
+  const handleRefreshAll = useCallback(async () => {
+    await Promise.all([fetchStats(), fetchCloudinaryStats()]);
+  }, [fetchStats, fetchCloudinaryStats]);
+
   useEffect(() => {
-    fetchStats();
-  }, [fetchStats]);
+    handleRefreshAll();
+  }, [handleRefreshAll]);
 
   const handleOpenCleanDialog = (targetConfig) => {
     setDialogTarget(targetConfig);
@@ -139,12 +174,6 @@ export default function DatabaseSettingsPage() {
 
     setCleaning(true);
     try {
-      const token =
-        localStorage.getItem("token") ||
-        localStorage.getItem("authToken") ||
-        localStorage.getItem("accessToken") ||
-        "";
-
       const payload = {
         actionType: dialogTarget.actionType,
         collectionName: dialogTarget.collectionName,
@@ -154,10 +183,7 @@ export default function DatabaseSettingsPage() {
 
       const res = await fetch(`${API_BASE_URL}/system/clean-data`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+        headers: getAuthHeaders(),
         body: JSON.stringify(payload),
       });
 
@@ -185,12 +211,28 @@ export default function DatabaseSettingsPage() {
     }
   };
 
+  const getStorageHealth = (pct) => {
+    const critical = pct >= 90;
+    const warning = pct >= 70 && pct < 90;
+    return {
+      isCritical: critical,
+      isWarning: warning,
+      color: critical ? "#ef4444" : warning ? "#f59e0b" : "#10b981",
+      label: critical ? "Critical" : warning ? "Warning" : "Healthy",
+    };
+  };
+
   // Health calculation
   const percentageUsed = stats?.percentageUsed || 0;
-  const isCritical = percentageUsed >= 90;
-  const isWarning = percentageUsed >= 70 && percentageUsed < 90;
-  const healthColor = isCritical ? "#ef4444" : isWarning ? "#f59e0b" : "#10b981";
-  const healthLabel = isCritical ? "Critical" : isWarning ? "Warning" : "Healthy";
+  const { isCritical, isWarning, color: healthColor, label: healthLabel } = getStorageHealth(percentageUsed);
+
+  const cloudPercentageUsed = cloudinaryStats?.usedPercent || 0;
+  const {
+    isCritical: cloudCritical,
+    isWarning: cloudWarning,
+    color: cloudHealthColor,
+    label: cloudHealthLabel,
+  } = getStorageHealth(cloudPercentageUsed);
 
   // Filter collections by search query
   const filteredCollections = (stats?.collections || []).filter((c) =>
@@ -237,7 +279,7 @@ export default function DatabaseSettingsPage() {
             <Box>
               <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
                 <Typography variant="h5" sx={{ fontWeight: 800, letterSpacing: "-0.02em" }}>
-                  Database Storage & Optimization
+                  Database & Image Storage
                 </Typography>
                 <Chip
                   size="small"
@@ -252,7 +294,7 @@ export default function DatabaseSettingsPage() {
                 />
               </Stack>
               <Typography sx={{ color: "rgba(255, 255, 255, 0.75)", fontSize: "0.85rem", mt: 0.5 }}>
-                Real-time MongoDB storage metrics, collections breakdown, and data cleaning tools
+                Real-time MongoDB storage, Cloudinary image usage, collections breakdown, and cleaning tools
               </Typography>
             </Box>
           </Box>
@@ -263,9 +305,9 @@ export default function DatabaseSettingsPage() {
             </Typography>
             <Button
               variant="contained"
-              onClick={fetchStats}
-              disabled={loading}
-              startIcon={loading ? <CircularProgress size={16} sx={{ color: "#fff" }} /> : <Refresh />}
+              onClick={handleRefreshAll}
+              disabled={loading || cloudinaryLoading}
+              startIcon={loading || cloudinaryLoading ? <CircularProgress size={16} sx={{ color: "#fff" }} /> : <Refresh />}
               sx={{
                 borderRadius: 2.5,
                 bgcolor: "rgba(255, 255, 255, 0.15)",
@@ -382,6 +424,125 @@ export default function DatabaseSettingsPage() {
             ⚡ <b>Latency:</b> {stats?.pingMs ?? 0} ms
           </Typography>
         </Stack>
+      </Paper>
+
+      {/* ── 2B. Cloudinary Image Storage Capacity Card ── */}
+      <Paper
+        elevation={0}
+        sx={{
+          p: { xs: 2.5, md: 3 },
+          borderRadius: 4,
+          bgcolor: cardBg,
+          border: `1px solid ${cardBorder}`,
+          boxShadow: isDark ? "0 4px 20px rgba(0,0,0,0.3)" : "0 2px 12px rgba(0,0,0,0.03)",
+        }}
+      >
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          justifyContent="space-between"
+          alignItems={{ xs: "flex-start", sm: "center" }}
+          sx={{ mb: 2 }}
+        >
+          <Stack direction="row" spacing={1.5} alignItems="center">
+            <Box
+              sx={{
+                width: 38,
+                height: 38,
+                borderRadius: "10px",
+                bgcolor: alpha(cloudHealthColor, 0.12),
+                color: cloudHealthColor,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              {cloudCritical ? <ErrorOutline /> : cloudWarning ? <Warning /> : <PhotoLibrary />}
+            </Box>
+            <Box>
+              <Typography sx={{ fontWeight: 800, fontSize: "1.05rem", color: textTitle }}>
+                Cloudinary Image Storage Capacity
+              </Typography>
+              <Typography sx={{ fontSize: "0.82rem", color: textSub }}>
+                Cloud: {cloudinaryStats?.cloudName || "—"} &bull; Folder: {cloudinaryStats?.folder || "solar360"}
+                {cloudinaryStats?.plan ? ` • Plan: ${cloudinaryStats.plan}` : ""}
+              </Typography>
+            </Box>
+          </Stack>
+
+          <Chip
+            size="small"
+            icon={<CloudQueue sx={{ fontSize: "15px !important", color: `${cloudHealthColor} !important` }} />}
+            label={`Storage Status: ${cloudHealthLabel}`}
+            sx={{
+              bgcolor: alpha(cloudHealthColor, 0.12),
+              color: cloudHealthColor,
+              border: `1px solid ${alpha(cloudHealthColor, 0.25)}`,
+              fontWeight: 800,
+              fontSize: "0.78rem",
+              mt: { xs: 1, sm: 0 },
+            }}
+          />
+        </Stack>
+
+        {cloudinaryError ? (
+          <Alert severity="warning" sx={{ borderRadius: 2.5 }}>
+            {cloudinaryError}
+          </Alert>
+        ) : (
+          <>
+            <Box sx={{ mt: 2, mb: 1 }}>
+              <Stack direction="row" justifyContent="space-between" alignItems="baseline" sx={{ mb: 1 }}>
+                <Typography sx={{ fontSize: "1.4rem", fontWeight: 900, color: textTitle }}>
+                  {cloudinaryStats?.storageMB ?? 0} MB Stored{" "}
+                  <Typography component="span" sx={{ fontSize: "0.95rem", color: textSub, fontWeight: 500 }}>
+                    ({cloudinaryStats?.creditsUsed ?? 0} / {cloudinaryStats?.creditsLimit ?? 25} Monthly Credits)
+                  </Typography>
+                </Typography>
+                <Typography sx={{ fontSize: "1.2rem", fontWeight: 800, color: cloudHealthColor }}>
+                  {cloudPercentageUsed}% Full
+                </Typography>
+              </Stack>
+
+              <LinearProgress
+                variant={cloudinaryLoading ? "indeterminate" : "determinate"}
+                value={cloudPercentageUsed}
+                sx={{
+                  height: 14,
+                  borderRadius: 7,
+                  bgcolor: isDark ? "rgba(255, 255, 255, 0.08)" : "#e2e8f0",
+                  "& .MuiLinearProgress-bar": {
+                    borderRadius: 7,
+                    bgcolor: cloudHealthColor,
+                    backgroundImage: `linear-gradient(90deg, ${alpha(cloudHealthColor, 0.7)}, ${cloudHealthColor})`,
+                  },
+                }}
+              />
+            </Box>
+
+            <Stack
+              direction={{ xs: "column", sm: "row" }}
+              spacing={2}
+              flexWrap="wrap"
+              justifyContent="space-between"
+              sx={{ mt: 2, pt: 2, borderTop: `1px solid ${cardBorder}` }}
+            >
+              <Typography sx={{ fontSize: "0.82rem", color: textSub }}>
+                🖼️ <b>Stored Assets:</b> {cloudinaryStats?.resourcesCount ?? 0} files ({cloudinaryStats?.storageCredits ?? 0} Credits)
+              </Typography>
+              <Typography sx={{ fontSize: "0.82rem", color: textSub }}>
+                🌐 <b>Bandwidth Used:</b> {cloudinaryStats?.bandwidthMB ?? 0} MB ({cloudinaryStats?.bandwidthCredits ?? 0} Credits)
+              </Typography>
+              <Typography sx={{ fontSize: "0.82rem", color: textSub }}>
+                ⚡ <b>Transformations:</b> {cloudinaryStats?.transformationsCount ?? 0} &bull; <b>Remaining Credits:</b> {cloudinaryStats?.creditsRemaining ?? 0}
+              </Typography>
+              {cloudinaryStats?.lastUpdated && (
+                <Typography sx={{ fontSize: "0.82rem", color: textSub }}>
+                  📅 <b>Quota Synced:</b> {cloudinaryStats.lastUpdated}
+                </Typography>
+              )}
+            </Stack>
+          </>
+        )}
       </Paper>
 
       {/* ── 3. Quick Clean & Space Optimization Actions ── */}

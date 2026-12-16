@@ -1875,8 +1875,9 @@ export default function AttendanceHistoryPage() {
   const absentCount = rawDailyRows.filter((r) => r.status === "Absent").length;
   const totalOdometer = rawDailyRows.reduce((acc, r) => acc + (r.odometerRaw || 0), 0);
   const totalTripsCount = rawDailyRows.reduce((acc, r) => acc + (r.tripCount || 0), 0);
-  const totalKmPrice = rawDailyRows.reduce((acc, r) => acc + (r.kmPriceRaw || 0), 0);
   const totalFullKm = rawDailyRows.reduce((acc, r) => acc + (r.fullKmRaw || 0), 0);
+  const totalOdometerPrice = totalOdometer * 2;
+  const totalFullKmPrice = totalFullKm * 2;
   const totalExpense = rawDailyRows.reduce((acc, r) => acc + (r.expenseRaw || 0), 0);
 
   // All approved expenses for the currently viewed month
@@ -2367,7 +2368,7 @@ export default function AttendanceHistoryPage() {
               {totalOdometer.toFixed(2)}
             </Typography>
             <Typography variant="caption" sx={{ color: COLOR.textMuted, fontSize: "0.75rem", fontWeight: 600 }}>
-              {totalTripsCount} Trip{totalTripsCount === 1 ? "" : "s"} • ₹{totalKmPrice.toFixed(2)} (@ ₹2/KM) • Click to view
+              {totalTripsCount} Trip{totalTripsCount === 1 ? "" : "s"} • ₹{totalOdometerPrice.toFixed(2)} (@ ₹2/KM) • Click to view
             </Typography>
           </Paper>
 
@@ -2388,10 +2389,10 @@ export default function AttendanceHistoryPage() {
               <CompareArrows sx={{ fontSize: 16, color: "#2563eb" }} />
             </Stack>
             <Typography variant="h4" fontWeight={900} sx={{ color: COLOR.text, my: 0.4, lineHeight: 1.1 }}>
-              {totalFullKm > 0 ? totalFullKm.toFixed(2) : "21.83"}
+              {totalFullKm.toFixed(2)}
             </Typography>
             <Typography variant="caption" sx={{ color: COLOR.textMuted, fontSize: "0.75rem", fontWeight: 600 }}>
-              Mapbox & GPS route
+              Mapbox & GPS route • ₹{totalFullKmPrice.toFixed(2)} (@ ₹2/KM)
             </Typography>
           </Paper>
 

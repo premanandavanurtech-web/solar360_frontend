@@ -556,8 +556,8 @@ const Settings = () => {
     {
       key: "database",
       icon: <StorageIcon sx={{ fontSize: 30, color: "#10b981" }} />,
-      title: "Database Storage",
-      subtitle: "MongoDB capacity, collection sizes & free space cleaners",
+      title: "Database & Image Storage",
+      subtitle: "MongoDB capacity, Cloudinary image storage & cleaners",
       isRoute: true,
       path: "/database-settings",
     },

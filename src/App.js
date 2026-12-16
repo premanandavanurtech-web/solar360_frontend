@@ -83,9 +83,13 @@ const getAppTheme = (mode = "light") =>
     components: {
       MuiCssBaseline: {
         styleOverrides: {
+          html: {
+            colorScheme: mode,
+          },
           body: {
             backgroundColor: mode === "dark" ? "#050811" : "#f8f9fa",
             color: mode === "dark" ? "#f8fafc" : "#1a1a1a",
+            colorScheme: mode,
           },
         },
       },

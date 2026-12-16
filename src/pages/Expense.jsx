@@ -155,6 +155,7 @@ import {
   subMonths,
 } from "date-fns";
 import { useNavigate } from "react-router-dom";
+import KmPayoutSection from "../components/KmPayoutSection";
 
 const isAdminRole = (role) => ["ADMIN", "Admin_panel"].includes(role);
 
@@ -2689,6 +2690,7 @@ export default function ExpensesPage() {
 
   // State Management
   const [activeTab, setActiveTab] = useState(0);
+  const [kmPayModalSignal, setKmPayModalSignal] = useState(0);
   const [expenses, setExpenses] = useState([]);
   const [stats, setStats] = useState({
     byStatus: [],
@@ -2778,7 +2780,14 @@ export default function ExpensesPage() {
     { label: "Pending", value: "Pending", icon: <PendingActions /> },
     { label: "Approved", value: "Approved", icon: <CheckCircle /> },
     { label: "Rejected", value: "Rejected", icon: <Cancel /> },
+    { label: "KM Salary & History", value: "km_payouts", icon: <TwoWheeler /> },
   ];
+  const isKmPayoutTab = tabs[activeTab]?.value === "km_payouts";
+  const handleOpenKmPayFlow = () => {
+    const kmTabIndex = tabs.findIndex((t) => t.value === "km_payouts");
+    if (kmTabIndex !== -1) setActiveTab(kmTabIndex);
+    setKmPayModalSignal((prev) => prev + 1);
+  };
 
   // Fetch Expenses
   const fetchExpenses = useCallback(async () => {
@@ -3103,9 +3112,9 @@ export default function ExpensesPage() {
   };
 
   // Helper Functions
-  const showSnackbar = (message, severity) => {
+  const showSnackbar = useCallback((message, severity) => {
     setSnackbar({ open: true, message, severity });
-  };
+  }, []);
 
   const resetForm = () => {
     setFormData({
@@ -3326,6 +3335,21 @@ export default function ExpensesPage() {
                     New
                   </Button>
                 )}
+                {canUpdateStatus && (
+                  <Button
+                    variant="contained"
+                    startIcon={<TwoWheeler />}
+                    onClick={handleOpenKmPayFlow}
+                    size="small"
+                    sx={{
+                      bgcolor: "#2563eb",
+                      color: "#fff",
+                      "&:hover": { bgcolor: "#1d4ed8" },
+                    }}
+                  >
+                    KM Pay
+                  </Button>
+                )}
               </>
             )}
             <Button
@@ -3362,6 +3386,24 @@ export default function ExpensesPage() {
                 }}
               >
                 New Expense
+              </Button>
+            )}
+            {canUpdateStatus && !isMobile && (
+              <Button
+                variant="contained"
+                startIcon={<TwoWheeler />}
+                onClick={handleOpenKmPayFlow}
+                size={isMobile ? "small" : "medium"}
+                sx={{
+                  bgcolor: "#2563eb",
+                  color: "#fff",
+                  fontWeight: 700,
+                  textTransform: "none",
+                  borderRadius: "10px",
+                  "&:hover": { bgcolor: "#1d4ed8" },
+                }}
+              >
+                Pay KM Expense
               </Button>
             )}
           </Box>
@@ -3420,10 +3462,13 @@ export default function ExpensesPage() {
             value={activeTab}
             onChange={(e, newValue) => {
               setActiveTab(newValue);
-              handleFilterChange(
-                "status",
-                tabs[newValue].value !== "all" ? tabs[newValue].value : "all",
-              );
+              const selectedTab = tabs[newValue]?.value;
+              if (selectedTab && selectedTab !== "km_payouts") {
+                handleFilterChange(
+                  "status",
+                  selectedTab !== "all" ? selectedTab : "all",
+                );
+              }
             }}
             variant={isMobile ? "scrollable" : "fullWidth"}
             scrollButtons={isMobile}
@@ -3454,6 +3499,18 @@ export default function ExpensesPage() {
           </Tabs>
         </Paper>
 
+        {isKmPayoutTab ? (
+          <KmPayoutSection
+            safeFetchAPI={safeFetchAPI}
+            showSnackbar={showSnackbar}
+            canManagePayouts={canUpdateStatus}
+            canDelete={canDelete}
+            isDark={isDark}
+            isMobile={isMobile}
+            openPayModalSignal={kmPayModalSignal}
+          />
+        ) : (
+          <>
         {/* Mobile Search Bar */}
         {isMobile && (
           <Box sx={{ mb: 2 }}>
@@ -3770,10 +3827,12 @@ export default function ExpensesPage() {
             )}
           </>
         )}
+          </>
+        )}
       </Box>
 
       {/* Mobile FAB */}
-      {isMobile && canCreate && (
+      {isMobile && canCreate && !isKmPayoutTab && (
         <Zoom in={true}>
           <Fab
             color="primary"

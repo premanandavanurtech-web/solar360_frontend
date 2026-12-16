@@ -16,6 +16,7 @@ import {
   Stack,
   TextField,
   Typography,
+  useTheme,
 } from "@mui/material";
 import {
   ArrowBack,
@@ -51,15 +52,49 @@ import { toBackendAssetUrl } from "../utils/backendAssetUrl";
 
 const PRIMARY = "#e8703a";
 const PRIMARY_DARK = "#d05e2a";
-const PRIMARY_LIGHT = "#fff4ef";
-const SURFACE = "#ffffff";
-const SURFACE_ALT = "#f6f7f9";
-const BORDER = "#e8eaed";
-const TEXT = "#18181b";
-const TEXT_SUB = "#52525b";
-const TEXT_MUTED = "#a1a1aa";
-const ERROR_COLOR = "#dc2626";
-const SUCCESS = "#16a34a";
+
+const getSurveyPalette = (isDark) => ({
+  isDark,
+  primary: PRIMARY,
+  primaryDark: PRIMARY_DARK,
+  primaryLight: isDark ? "rgba(232, 112, 58, 0.16)" : "#fff4ef",
+  primaryText: isDark ? "#ff9b6a" : PRIMARY,
+  primaryBorder: isDark ? "rgba(232, 112, 58, 0.45)" : "#fdd8b4",
+  surface: isDark ? "#0e1626" : "#ffffff",
+  surfaceSubtle: isDark ? "#111b2e" : "#fafafa",
+  surfaceAlt: isDark ? "#050811" : "#f6f7f9",
+  pillBg: isDark ? "#131d33" : "#ffffff",
+  pillHoverBg: isDark ? "rgba(232, 112, 58, 0.22)" : "#fff4ef",
+  badgeBg: isDark ? "rgba(255, 255, 255, 0.08)" : "#f0f0f0",
+  border: isDark ? "rgba(255, 255, 255, 0.1)" : "#e8eaed",
+  borderDashed: isDark ? "rgba(255, 255, 255, 0.2)" : "#d4d4d4",
+  borderHover: isDark ? "rgba(255, 255, 255, 0.25)" : "#d0d0d0",
+  text: isDark ? "#f8fafc" : "#18181b",
+  textSub: isDark ? "#cbd5e1" : "#52525b",
+  textMuted: isDark ? "#94a3b8" : "#a1a1aa",
+  error: isDark ? "#f87171" : "#dc2626",
+  success: isDark ? "#4ade80" : "#16a34a",
+});
+
+const useSurveyPalette = () => {
+  const theme = useTheme();
+  return useMemo(() => getSurveyPalette(theme.palette.mode === "dark"), [theme.palette.mode]);
+};
+
+const getPillItemSx = (p, selected) => ({
+  px: 1.5,
+  py: 0.6,
+  borderRadius: 2,
+  border: `1.5px solid ${selected ? p.primary : p.border}`,
+  bgcolor: selected ? p.primaryLight : p.pillBg,
+  color: selected ? p.primaryText : p.textSub,
+  fontWeight: selected ? 700 : 500,
+  fontSize: "0.8rem",
+  cursor: "pointer",
+  userSelect: "none",
+  transition: "all 0.15s",
+  "&:hover": { borderColor: p.primary, bgcolor: p.pillHoverBg },
+});
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
 const DEFAULT_CENTER = { lat: 20.5937, lng: 78.9629 };
 const GOOGLE_MAPS_KEY = process.env.REACT_APP_GOOGLE_MAPS_API_KEY || "AIzaSyDQYrvUxQPWUrpqWIy-tLg4f3DGrr4GTlg";
@@ -262,12 +297,15 @@ const getDraftStep = (draft) => {
 
 /* ─── Shared section wrapper ─── */
 function SectionCard({ icon, title, badge, children }) {
+  const p = useSurveyPalette();
+
   return (
     <Paper
       elevation={0}
       sx={{
         borderRadius: 3,
-        border: `1px solid ${BORDER}`,
+        border: `1px solid ${p.border}`,
+        bgcolor: p.surface,
         overflow: "hidden",
         mb: 2,
       }}
@@ -279,8 +317,8 @@ function SectionCard({ icon, title, badge, children }) {
         sx={{
           px: 2.5,
           py: 1.5,
-          borderBottom: `1px solid ${BORDER}`,
-          bgcolor: "#fafafa",
+          borderBottom: `1px solid ${p.border}`,
+          bgcolor: p.surfaceSubtle,
         }}
       >
         <Stack direction="row" spacing={1.25} alignItems="center">
@@ -289,15 +327,15 @@ function SectionCard({ icon, title, badge, children }) {
               width: 30,
               height: 30,
               borderRadius: 1.5,
-              bgcolor: PRIMARY_LIGHT,
-              color: PRIMARY,
+              bgcolor: p.primaryLight,
+              color: p.primaryText,
               display: "grid",
               placeItems: "center",
             }}
           >
             {icon}
           </Box>
-          <Typography sx={{ fontSize: "0.92rem", fontWeight: 700, color: TEXT }}>
+          <Typography sx={{ fontSize: "0.92rem", fontWeight: 700, color: p.text }}>
             {title}
           </Typography>
         </Stack>
@@ -307,8 +345,8 @@ function SectionCard({ icon, title, badge, children }) {
             size="small"
             sx={{
               height: 22,
-              bgcolor: "#f0f0f0",
-              color: TEXT_MUTED,
+              bgcolor: p.badgeBg,
+              color: p.textMuted,
               fontSize: "0.7rem",
               fontWeight: 600,
               borderRadius: 999,
@@ -323,19 +361,21 @@ function SectionCard({ icon, title, badge, children }) {
 
 /* ─── Field label ─── */
 function FieldLabel({ children, required }) {
+  const p = useSurveyPalette();
+
   return (
     <Typography
       sx={{
         fontSize: "0.78rem",
         fontWeight: 600,
-        color: TEXT_SUB,
+        color: p.textSub,
         mb: 0.75,
         letterSpacing: "0.01em",
       }}
     >
       {children}
       {required && (
-        <Box component="span" sx={{ color: ERROR_COLOR, ml: 0.4 }}>
+        <Box component="span" sx={{ color: p.error, ml: 0.4 }}>
           *
         </Box>
       )}
@@ -345,72 +385,45 @@ function FieldLabel({ children, required }) {
 
 /* ─── Pill selector (radio) ─── */
 function PillGroup({ options, value, onChange }) {
+  const p = useSurveyPalette();
+
   return (
     <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
-      {options.map((opt) => {
-        const sel = value === opt;
-        return (
-          <Box
-            key={opt}
-            onClick={() => onChange(opt)}
-            sx={{
-              px: 1.5,
-              py: 0.6,
-              borderRadius: 2,
-              border: `1.5px solid ${sel ? PRIMARY : BORDER}`,
-              bgcolor: sel ? PRIMARY_LIGHT : SURFACE,
-              color: sel ? PRIMARY : TEXT_SUB,
-              fontWeight: sel ? 700 : 500,
-              fontSize: "0.8rem",
-              cursor: "pointer",
-              userSelect: "none",
-              transition: "all 0.15s",
-              "&:hover": { borderColor: PRIMARY, bgcolor: PRIMARY_LIGHT },
-            }}
-          >
-            {opt}
-          </Box>
-        );
-      })}
+      {options.map((opt) => (
+        <Box
+          key={opt}
+          onClick={() => onChange(opt)}
+          sx={getPillItemSx(p, value === opt)}
+        >
+          {opt}
+        </Box>
+      ))}
     </Box>
   );
 }
 
 /* ─── Pill selector (checkbox / multi) ─── */
 function CheckPillGroup({ options, value = [], onChange }) {
+  const p = useSurveyPalette();
+
   return (
     <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
-      {options.map((opt) => {
-        const sel = value.includes(opt);
-        return (
-          <Box
-            key={opt}
-            onClick={() => onChange(opt)}
-            sx={{
-              px: 1.5,
-              py: 0.6,
-              borderRadius: 2,
-              border: `1.5px solid ${sel ? PRIMARY : BORDER}`,
-              bgcolor: sel ? PRIMARY_LIGHT : SURFACE,
-              color: sel ? PRIMARY : TEXT_SUB,
-              fontWeight: sel ? 700 : 500,
-              fontSize: "0.8rem",
-              cursor: "pointer",
-              userSelect: "none",
-              transition: "all 0.15s",
-              "&:hover": { borderColor: PRIMARY, bgcolor: PRIMARY_LIGHT },
-            }}
-          >
-            {opt}
-          </Box>
-        );
-      })}
+      {options.map((opt) => (
+        <Box
+          key={opt}
+          onClick={() => onChange(opt)}
+          sx={getPillItemSx(p, value.includes(opt))}
+        >
+          {opt}
+        </Box>
+      ))}
     </Box>
   );
 }
 
 /* ─── Photo thumbnail ─── */
 function UploadPreview({ photo, onRemove }) {
+  const p = useSurveyPalette();
   if (!photo?.preview) return null;
 
   const photoLabel =
@@ -426,7 +439,7 @@ function UploadPreview({ photo, onRemove }) {
         height: 96,
         borderRadius: 2,
         overflow: "hidden",
-        border: `1.5px solid ${BORDER}`,
+        border: `1.5px solid ${p.border}`,
         flexShrink: 0,
       }}
     >
@@ -458,27 +471,29 @@ function UploadPreview({ photo, onRemove }) {
 
 /* ─── Success dialog ─── */
 function SuccessDialog({ open, onClose, leadName }) {
+  const p = useSurveyPalette();
+
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
+    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth PaperProps={{ sx: { borderRadius: 3, bgcolor: p.surface } }}>
       <DialogTitle sx={{ textAlign: "center", pt: 4 }}>
         <Box
           sx={{
             width: 72,
             height: 72,
             borderRadius: "50%",
-            bgcolor: alpha(SUCCESS, 0.1),
+            bgcolor: alpha(p.success, 0.14),
             display: "grid",
             placeItems: "center",
             mx: "auto",
             mb: 2,
           }}
         >
-          <CheckCircle sx={{ fontSize: 40, color: SUCCESS }} />
+          <CheckCircle sx={{ fontSize: 40, color: p.success }} />
         </Box>
-        <Typography variant="h6" sx={{ color: TEXT, fontWeight: 800 }}>
+        <Typography variant="h6" sx={{ color: p.text, fontWeight: 800 }}>
           Site Survey Saved
         </Typography>
-        <Typography variant="body2" sx={{ color: TEXT_MUTED, mt: 0.75 }}>
+        <Typography variant="body2" sx={{ color: p.textMuted, mt: 0.75 }}>
           {leadName
             ? `Survey for ${leadName} was saved successfully.`
             : "Survey details were saved successfully."}
@@ -493,11 +508,11 @@ function SuccessDialog({ open, onClose, leadName }) {
             borderRadius: 2,
             px: 3.5,
             py: 1,
-            bgcolor: PRIMARY,
+            bgcolor: p.primary,
             fontWeight: 700,
             textTransform: "none",
             fontSize: "0.88rem",
-            "&:hover": { bgcolor: PRIMARY_DARK },
+            "&:hover": { bgcolor: p.primaryDark },
           }}
         >
           Done
@@ -596,6 +611,13 @@ const LeafletMapPicker = ({ center, markerPosition, onMapPick }) => {
    MAIN COMPONENT
 ════════════════════════════════════════════════ */
 export default function VisitDetails({ onClose, onSave }) {
+  const p = useSurveyPalette();
+  const selectFieldSx = {
+    "& option": {
+      bgcolor: p.surface,
+      color: p.text,
+    },
+  };
   const navigate = useNavigate();
   const locationState = useLocation();
   const { fetchAPI, getUserRole } = useAuth();
@@ -1125,18 +1147,18 @@ export default function VisitDetails({ onClose, onSave }) {
 
   /* ── Contact chips ── */
   const contactItems = [
-    { icon: <Phone sx={{ fontSize: 13 }} />, text: lead?.phone || "No phone", bg: "#e8f5e9", color: "#43a047" },
-    { icon: <Email sx={{ fontSize: 13 }} />, text: lead?.email || "No email", bg: "#e3f2fd", color: "#1e88e5" },
-    { icon: <LocationOn sx={{ fontSize: 13 }} />, text: lead?.address || lead?.city || "No address", bg: "#fce4ec", color: "#e53935" },
-    { icon: <Tag sx={{ fontSize: 13 }} />, text: lead?.pincode || "No pincode", bg: "#f3e5f5", color: "#8e24aa" },
-    { icon: <WhatsApp sx={{ fontSize: 13 }} />, text: "WhatsApp", bg: "#e8f5e9", color: "#25d366" },
+    { icon: <Phone sx={{ fontSize: 13 }} />, text: lead?.phone || "No phone", bg: p.isDark ? alpha("#43a047", 0.16) : "#e8f5e9", color: p.isDark ? "#4ade80" : "#43a047" },
+    { icon: <Email sx={{ fontSize: 13 }} />, text: lead?.email || "No email", bg: p.isDark ? alpha("#1e88e5", 0.16) : "#e3f2fd", color: p.isDark ? "#60a5fa" : "#1e88e5" },
+    { icon: <LocationOn sx={{ fontSize: 13 }} />, text: lead?.address || lead?.city || "No address", bg: p.isDark ? alpha("#e53935", 0.16) : "#fce4ec", color: p.isDark ? "#f87171" : "#e53935" },
+    { icon: <Tag sx={{ fontSize: 13 }} />, text: lead?.pincode || "No pincode", bg: p.isDark ? alpha("#8e24aa", 0.16) : "#f3e5f5", color: p.isDark ? "#c084fc" : "#8e24aa" },
+    { icon: <WhatsApp sx={{ fontSize: 13 }} />, text: "WhatsApp", bg: p.isDark ? alpha("#25d366", 0.16) : "#e8f5e9", color: p.isDark ? "#4ade80" : "#25d366" },
   ];
 
   /* ─────────────────────────────────────────────
      RENDER
   ───────────────────────────────────────────── */
   return (
-    <Box sx={{ minHeight: "100vh", bgcolor: SURFACE_ALT, color: TEXT, pb: 11 }}>
+    <Box sx={{ minHeight: "100vh", bgcolor: p.surfaceAlt, color: p.text, pb: 11 }}>
       <input
         ref={fileInputRef}
         type="file"
@@ -1151,13 +1173,13 @@ export default function VisitDetails({ onClose, onSave }) {
         elevation={0}
         sx={{
           borderRadius: 0,
-          borderBottom: `1px solid ${BORDER}`,
+          borderBottom: `1px solid ${p.border}`,
           px: { xs: 2, md: 3 },
           py: 1.25,
           position: "sticky",
           top: 0,
           zIndex: 30,
-          bgcolor: SURFACE,
+          bgcolor: p.surface,
         }}
       >
         <Stack direction="row" alignItems="center" justifyContent="space-between">
@@ -1168,7 +1190,7 @@ export default function VisitDetails({ onClose, onSave }) {
                 width: 38,
                 height: 38,
                 borderRadius: 2,
-                background: `linear-gradient(135deg, ${PRIMARY} 0%, ${PRIMARY_DARK} 100%)`,
+                background: `linear-gradient(135deg, ${p.primary} 0%, ${p.primaryDark} 100%)`,
                 color: "#fff",
                 display: "grid",
                 placeItems: "center",
@@ -1182,7 +1204,7 @@ export default function VisitDetails({ onClose, onSave }) {
             </Box>
             <Box>
               <Stack direction="row" spacing={1} alignItems="center">
-                <Typography sx={{ fontSize: "0.94rem", fontWeight: 700, color: TEXT }}>
+                <Typography sx={{ fontSize: "0.94rem", fontWeight: 700, color: p.text }}>
                   Site Survey
                 </Typography>
                 <Box
@@ -1190,9 +1212,9 @@ export default function VisitDetails({ onClose, onSave }) {
                     px: 1,
                     py: 0.2,
                     borderRadius: 999,
-                    bgcolor: "#fff4ef",
-                    border: `1px solid #fdd8b4`,
-                    color: PRIMARY,
+                    bgcolor: p.primaryLight,
+                    border: `1px solid ${p.primaryBorder}`,
+                    color: p.primaryText,
                     fontSize: "0.65rem",
                     fontWeight: 700,
                     letterSpacing: "0.05em",
@@ -1201,7 +1223,7 @@ export default function VisitDetails({ onClose, onSave }) {
                   EDITING
                 </Box>
               </Stack>
-              <Typography sx={{ fontSize: "0.76rem", color: TEXT_MUTED, mt: 0.1 }}>
+              <Typography sx={{ fontSize: "0.76rem", color: p.textMuted, mt: 0.1 }}>
                 {leadName}
               </Typography>
             </Box>
@@ -1216,12 +1238,12 @@ export default function VisitDetails({ onClose, onSave }) {
               borderRadius: 2,
               px: 1.75,
               py: 0.6,
-              borderColor: BORDER,
-              color: TEXT_SUB,
+              borderColor: p.border,
+              color: p.textSub,
               fontWeight: 600,
               textTransform: "none",
               fontSize: "0.8rem",
-              "&:hover": { bgcolor: SURFACE_ALT, borderColor: "#d0d0d0" },
+              "&:hover": { bgcolor: p.surfaceSubtle, borderColor: p.borderHover },
             }}
           >
             Back
@@ -1232,10 +1254,10 @@ export default function VisitDetails({ onClose, onSave }) {
       {/* ── CONTACT STRIP ── */}
       <Box
         sx={{
-          borderBottom: `1px solid ${BORDER}`,
+          borderBottom: `1px solid ${p.border}`,
           px: { xs: 2, md: 3 },
           py: 1,
-          bgcolor: SURFACE,
+          bgcolor: p.surface,
           overflowX: "auto",
         }}
       >
@@ -1256,7 +1278,7 @@ export default function VisitDetails({ onClose, onSave }) {
               >
                 {item.icon}
               </Box>
-              <Typography sx={{ fontSize: "0.77rem", color: TEXT_SUB, whiteSpace: "nowrap" }}>
+              <Typography sx={{ fontSize: "0.77rem", color: p.textSub, whiteSpace: "nowrap" }}>
                 {item.text}
               </Typography>
             </Stack>
@@ -1267,8 +1289,8 @@ export default function VisitDetails({ onClose, onSave }) {
       {/* ── STEP INDICATOR ── */}
       <Box
         sx={{
-          borderBottom: `1px solid ${BORDER}`,
-          bgcolor: SURFACE,
+          borderBottom: `1px solid ${p.border}`,
+          bgcolor: p.surface,
           px: { xs: 2, md: 3 },
           py: 0,
         }}
@@ -1288,7 +1310,7 @@ export default function VisitDetails({ onClose, onSave }) {
                   py: 1.5,
                   textAlign: "center",
                   position: "relative",
-                  borderBottom: active ? `2.5px solid ${PRIMARY}` : "2.5px solid transparent",
+                  borderBottom: active ? `2.5px solid ${p.primary}` : "2.5px solid transparent",
                   cursor: done ? "pointer" : "default",
                 }}
                 onClick={() => {
@@ -1301,9 +1323,9 @@ export default function VisitDetails({ onClose, onSave }) {
                       width: 22,
                       height: 22,
                       borderRadius: "50%",
-                      bgcolor: done ? PRIMARY : active ? PRIMARY_LIGHT : "#f0f0f0",
-                      border: `2px solid ${done || active ? PRIMARY : BORDER}`,
-                      color: done ? "#fff" : active ? PRIMARY : TEXT_MUTED,
+                      bgcolor: done ? p.primary : active ? p.primaryLight : p.badgeBg,
+                      border: `2px solid ${done || active ? p.primary : p.border}`,
+                      color: done ? "#fff" : active ? p.primaryText : p.textMuted,
                       display: "grid",
                       placeItems: "center",
                       fontSize: "0.68rem",
@@ -1317,7 +1339,7 @@ export default function VisitDetails({ onClose, onSave }) {
                     sx={{
                       fontSize: "0.78rem",
                       fontWeight: active ? 700 : 500,
-                      color: active ? PRIMARY : done ? TEXT_SUB : TEXT_MUTED,
+                      color: active ? p.primaryText : done ? p.textSub : p.textMuted,
                       display: { xs: "none", sm: "block" },
                     }}
                   >
@@ -1327,7 +1349,7 @@ export default function VisitDetails({ onClose, onSave }) {
                     sx={{
                       fontSize: "0.78rem",
                       fontWeight: active ? 700 : 500,
-                      color: active ? PRIMARY : done ? TEXT_SUB : TEXT_MUTED,
+                      color: active ? p.primaryText : done ? p.textSub : p.textMuted,
                       display: { xs: "block", sm: "none" },
                     }}
                   >
@@ -1370,6 +1392,7 @@ export default function VisitDetails({ onClose, onSave }) {
                     onChange={(e) => updateField("roofType", e.target.value)}
                     fullWidth
                     size="small"
+                    sx={selectFieldSx}
                     error={Boolean(validationErrors.roofType)}
                     helperText={validationErrors.roofType}
                   >
@@ -1386,6 +1409,7 @@ export default function VisitDetails({ onClose, onSave }) {
                     onChange={(e) => updateField("roofMaterial", e.target.value)}
                     fullWidth
                     size="small"
+                    sx={selectFieldSx}
                     error={Boolean(validationErrors.roofMaterial)}
                     helperText={validationErrors.roofMaterial}
                   >
@@ -1548,6 +1572,7 @@ export default function VisitDetails({ onClose, onSave }) {
                     onChange={(e) => updateField("recommendedPanelBrand", e.target.value)}
                     fullWidth
                     size="small"
+                    sx={selectFieldSx}
                     error={Boolean(validationErrors.recommendedPanelBrand)}
                     helperText={validationErrors.recommendedPanelBrand}
                   >
@@ -1564,6 +1589,7 @@ export default function VisitDetails({ onClose, onSave }) {
                     onChange={(e) => updateField("recommendedInverterBrand", e.target.value)}
                     fullWidth
                     size="small"
+                    sx={selectFieldSx}
                     error={Boolean(validationErrors.recommendedInverterBrand)}
                     helperText={validationErrors.recommendedInverterBrand}
                   >
@@ -1689,7 +1715,7 @@ export default function VisitDetails({ onClose, onSave }) {
                     fontWeight: 700,
                     textTransform: "none",
                     fontSize: "0.82rem",
-                    "&:hover": { bgcolor: PRIMARY_DARK },
+                    "&:hover": { bgcolor: p.primaryDark },
                   }}
                 >
                   {searchingAddress ? "Searching…" : "Search"}
@@ -1704,7 +1730,7 @@ export default function VisitDetails({ onClose, onSave }) {
                 height: 280,
                 borderRadius: 2.5,
                 overflow: "hidden",
-                border: `1.5px solid ${BORDER}`,
+                border: `1.5px solid ${p.border}`,
                 mb: 1.25,
               }}
             >
@@ -1715,7 +1741,7 @@ export default function VisitDetails({ onClose, onSave }) {
               />
             </Box>
 
-            <Typography sx={{ fontSize: "0.74rem", color: TEXT_MUTED, mb: 2 }}>
+            <Typography sx={{ fontSize: "0.74rem", color: p.textMuted, mb: 2 }}>
               Tap the map or drag the red pin to point the exact house location.
             </Typography>
 
@@ -1724,7 +1750,7 @@ export default function VisitDetails({ onClose, onSave }) {
               variant="outlined"
               startIcon={
                 locationLoading ? (
-                  <CircularProgress size={14} sx={{ color: PRIMARY }} />
+                  <CircularProgress size={14} sx={{ color: p.primary }} />
                 ) : (
                   <MyLocation sx={{ fontSize: 16 }} />
                 )
@@ -1734,13 +1760,13 @@ export default function VisitDetails({ onClose, onSave }) {
                 borderRadius: 2,
                 px: 2,
                 py: 0.85,
-                borderColor: PRIMARY,
-                color: PRIMARY,
+                borderColor: p.primary,
+                color: p.primaryText,
                 fontWeight: 700,
                 textTransform: "none",
                 fontSize: "0.82rem",
                 mb: 2.5,
-                "&:hover": { borderColor: PRIMARY, bgcolor: PRIMARY_LIGHT },
+                "&:hover": { borderColor: p.primary, bgcolor: p.primaryLight },
               }}
             >
               {locationLoading
@@ -1806,30 +1832,30 @@ export default function VisitDetails({ onClose, onSave }) {
                 addFiles(e.dataTransfer.files);
               }}
               sx={{
-                border: `2px dashed ${validationErrors.photos ? ERROR_COLOR : "#d4d4d4"}`,
+                border: `2px dashed ${validationErrors.photos ? p.error : p.borderDashed}`,
                 borderRadius: 2.5,
                 px: 2,
                 py: 5,
                 textAlign: "center",
                 cursor: "pointer",
-                bgcolor: "#fafafa",
+                bgcolor: p.surfaceSubtle,
                 transition: "all 0.18s",
                 "&:hover": {
-                  borderColor: PRIMARY,
-                  bgcolor: PRIMARY_LIGHT,
+                  borderColor: p.primary,
+                  bgcolor: p.primaryLight,
                 },
               }}
             >
               <CloudUploadOutlined
-                sx={{ fontSize: 36, color: alpha(PRIMARY, 0.65), mb: 1 }}
+                sx={{ fontSize: 36, color: alpha(p.primary, 0.72), mb: 1 }}
               />
-              <Typography sx={{ fontSize: "0.88rem", color: TEXT_SUB, fontWeight: 500 }}>
+              <Typography sx={{ fontSize: "0.88rem", color: p.textSub, fontWeight: 500 }}>
                 Drag & drop photos, or{" "}
-                <Box component="span" sx={{ color: PRIMARY, fontWeight: 700 }}>
+                <Box component="span" sx={{ color: p.primaryText, fontWeight: 700 }}>
                   browse
                 </Box>
               </Typography>
-              <Typography sx={{ fontSize: "0.7rem", color: TEXT_MUTED, mt: 0.5 }}>
+              <Typography sx={{ fontSize: "0.7rem", color: p.textMuted, mt: 0.5 }}>
                 JPG, PNG, WEBP · Max 10 MB each
               </Typography>
             </Box>
@@ -1844,7 +1870,7 @@ export default function VisitDetails({ onClose, onSave }) {
             {photos.length > 0 && (
               <Box sx={{ mt: 2 }}>
                 <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
-                  <Typography sx={{ fontSize: "0.78rem", fontWeight: 600, color: TEXT_SUB }}>
+                  <Typography sx={{ fontSize: "0.78rem", fontWeight: 600, color: p.textSub }}>
                     {photos.length} photo{photos.length !== 1 ? "s" : ""} selected
                   </Typography>
                 </Stack>
@@ -1881,11 +1907,12 @@ export default function VisitDetails({ onClose, onSave }) {
           left: 0,
           right: 0,
           bottom: 0,
-          borderTop: `1px solid ${BORDER}`,
+          borderRadius: 0,
+          borderTop: `1px solid ${p.border}`,
           px: { xs: 2, md: 3 },
           py: 1.5,
           zIndex: 30,
-          bgcolor: SURFACE,
+          bgcolor: p.surface,
         }}
       >
         <Stack
@@ -1903,12 +1930,12 @@ export default function VisitDetails({ onClose, onSave }) {
                 borderRadius: 2,
                 px: 2,
                 py: 0.85,
-                borderColor: BORDER,
-                color: TEXT_SUB,
+                borderColor: p.border,
+                color: p.textSub,
                 fontWeight: 600,
                 textTransform: "none",
                 fontSize: "0.83rem",
-                "&:hover": { bgcolor: SURFACE_ALT },
+                "&:hover": { bgcolor: p.surfaceSubtle, borderColor: p.borderHover },
               }}
             >
               Cancel
@@ -1922,12 +1949,12 @@ export default function VisitDetails({ onClose, onSave }) {
                 borderRadius: 2,
                 px: 2,
                 py: 0.85,
-                borderColor: BORDER,
-                color: TEXT_SUB,
+                borderColor: p.border,
+                color: p.textSub,
                 fontWeight: 600,
                 textTransform: "none",
                 fontSize: "0.83rem",
-                "&:hover": { bgcolor: SURFACE_ALT },
+                "&:hover": { bgcolor: p.surfaceSubtle, borderColor: p.borderHover },
               }}
             >
               Previous
@@ -1943,7 +1970,7 @@ export default function VisitDetails({ onClose, onSave }) {
                   width: s.key === currentStep ? 20 : 6,
                   height: 6,
                   borderRadius: 999,
-                  bgcolor: s.key === currentStep ? PRIMARY : s.key < currentStep ? alpha(PRIMARY, 0.4) : BORDER,
+                  bgcolor: s.key === currentStep ? p.primary : s.key < currentStep ? alpha(p.primary, 0.45) : p.border,
                   transition: "all 0.25s",
                 }}
               />
@@ -1961,11 +1988,11 @@ export default function VisitDetails({ onClose, onSave }) {
                 borderRadius: 2,
                 px: 2.5,
                 py: 0.85,
-                bgcolor: PRIMARY,
+                bgcolor: p.primary,
                 fontWeight: 700,
                 textTransform: "none",
                 fontSize: "0.83rem",
-                "&:hover": { bgcolor: PRIMARY_DARK },
+                "&:hover": { bgcolor: p.primaryDark },
               }}
             >
               Next
@@ -1987,12 +2014,12 @@ export default function VisitDetails({ onClose, onSave }) {
                 borderRadius: 2,
                 px: 2.5,
                 py: 0.85,
-                bgcolor: PRIMARY,
+                bgcolor: p.primary,
                 fontWeight: 700,
                 textTransform: "none",
                 fontSize: "0.83rem",
-                "&:hover": { bgcolor: PRIMARY_DARK },
-                "&.Mui-disabled": { bgcolor: alpha(PRIMARY, 0.5), color: "#fff" },
+                "&:hover": { bgcolor: p.primaryDark },
+                "&.Mui-disabled": { bgcolor: alpha(p.primary, 0.5), color: "#fff" },
               }}
             >
               {saving ? "Saving…" : "Save Survey"}
